@@ -2,9 +2,9 @@ from traffic_analyzer.models import TCPFlag
 
 
 class TrafficAnomaly(object):
-    def __init__(self, anomaly_type: str, message: str | None = None):
+    def __init__(self, anomaly_type: str, message: str = None):
         self.anomaly_type = anomaly_type
-        self.message = message or ""
+        self.message = message
 
     def __repr__(self):
         msg = f" {self.message}" if self.message else ""

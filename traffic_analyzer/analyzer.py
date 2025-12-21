@@ -4,22 +4,30 @@ from .models import TCPFlag, Packet, IPProfile
 from .anomalies import TrafficAnomaly, FormatAnomaly, PortscanAnomaly, PingSweepAnomaly
 from collections.abc import Callable
 
+DEFAULT_WINDOW_SECONDS = 60
+TRAFFIC_REPORT_FILE_NAME = "traffic_report.json"
+ANOMALY_DETECTION_FILE_NAME = "anomaly_report.json"
+PACKETS_OUTPUT_FILE_NAME = "packets.json"
+
 
 def time_to_sec(t: time) -> float:
     return t.hour * 3600 + t.minute * 60 + t.second + t.microsecond / 1_000_000
 
 
 class PacketAnalyzer(object):
-    def __init__(self, input_file: str, output_folder: str = None, ports_per_minute: int = 5,
-                 pings_per_minute: int = 5, scan_flags: list[TCPFlag] = [TCPFlag.SYN]):
+    def __init__(self, input_file: str, output_folder: str, ports_per_minute: int,
+                 pings_per_minute: int, scan_flags: list[TCPFlag] = None):
         self.anomaly_list: list[TrafficAnomaly] = []
-        self.ip_data = {}
+        self.ip_data: dict[str: IPProfile] = {}
         self.packets = []
         self.traffic_file: str = input_file
         self.output_folder = output_folder
-        self.ports_per_minute = ports_per_minute
-        self.pings_per_minute = pings_per_minute
-        self.portscan_flags = scan_flags
+        self.portscan_threshold_per_minute = ports_per_minute
+        self.pings_threshold_per_minute = pings_per_minute
+        if scan_flags:
+            self.portscan_flags = scan_flags
+        else:
+            self.portscan_flags = [TCPFlag.SYN]
 
     def run(self):
         self.parse()
@@ -28,12 +36,10 @@ class PacketAnalyzer(object):
 
     def parse(self):
         with open(self.traffic_file) as fp:
-            line_num = 1
-            for line in fp:
+            for line_num, line in enumerate(fp, start=1):
                 parsed_pack = self.parse_packet(line, line_num)
                 if parsed_pack:
                     self.packets.append(parsed_pack)
-                line_num += 1
 
         self.export_packets()
         print("======= PACKETS =======")
@@ -44,7 +50,7 @@ class PacketAnalyzer(object):
             print(packet)
 
     def print_profiles(self):
-        for ip, profile in self.ip_data.items():
+        for profile in self.ip_data.values():
             print(profile)
 
     def analyze_and_report(self):
@@ -98,7 +104,7 @@ class PacketAnalyzer(object):
         sus_src_to_ports = {}
 
         for src_ip, packs in src_ips_to_packets.items():
-            if self.exceeds_threshold(packs, self.ports_per_minute, 60, lambda p: p.dst_port):
+            if self.exceeds_threshold(packs, self.portscan_threshold_per_minute, DEFAULT_WINDOW_SECONDS, lambda p: p.dst_port):
                 ports = sorted({p.dst_port for p in packs if p.dst_port is not None and p.dst_port != ""})
                 sus_src_to_ports[src_ip] = ports
 
@@ -112,7 +118,7 @@ class PacketAnalyzer(object):
             ips_pinged.add(pack.dst_ip)
             ping_packets.append(pack)
 
-        if self.exceeds_threshold(ping_packets, self.pings_per_minute, 60, lambda p: p.dst_ip):
+        if self.exceeds_threshold(ping_packets, self.pings_threshold_per_minute, DEFAULT_WINDOW_SECONDS, lambda p: p.dst_ip):
             return ips_pinged
         return None
 
@@ -133,9 +139,18 @@ class PacketAnalyzer(object):
         self._get_or_create_ip(pack.dst_ip).add_dst_data(pack)
 
     def get_ip_port(self, addr: str) -> (str, str):
+        """
+        addr is either ip.port or just ip
+        if ip.port then returns ip, port
+        else returns ip, ""
+        """
         num_splits = len(addr.split("."))
+
+        # case of ip only
         if num_splits == 4:
             return addr, ""
+
+        # case of ip.port
         if num_splits == 5:
             return addr.rsplit(".", 1)
         return None
@@ -144,7 +159,7 @@ class PacketAnalyzer(object):
         tokens = iter(packet_line.split())
         timestamp_token = next(tokens)
         try:
-            timestamp = time.fromisoformat(timestamp_token)  # datetime.strptime(timestamp_token, "%H:%M:%S.%f").time()
+            timestamp = time.fromisoformat(timestamp_token)
 
         except ValueError:
             self.anomaly_list.append(FormatAnomaly(f"'{timestamp_token}' token did not match timestamp format", line_num))
@@ -198,7 +213,7 @@ class PacketAnalyzer(object):
         if not self.output_folder:
             return
 
-        with open(f"{self.output_folder}\\packets.json", "w", encoding="utf-8") as f:
+        with open(f"{self.output_folder}\\{PACKETS_OUTPUT_FILE_NAME}", "w", encoding="utf-8") as f:
             json.dump(
                 [p.to_json() for p in self.packets],
                 f,
@@ -209,7 +224,7 @@ class PacketAnalyzer(object):
         if not self.output_folder:
             return
 
-        with open(f"{self.output_folder}\\traffic_report.json", "w", encoding="utf-8") as f:
+        with open(f"{self.output_folder}\\{TRAFFIC_REPORT_FILE_NAME}", "w", encoding="utf-8") as f:
             json.dump(
                 [profile.to_json() for profile in self.ip_data.values()],
                 f,
@@ -220,7 +235,7 @@ class PacketAnalyzer(object):
         if not self.output_folder:
             return
 
-        with open(f"{self.output_folder}\\anomalies_report.json", "w", encoding="utf-8") as f:
+        with open(f"{self.output_folder}\\{ANOMALY_DETECTION_FILE_NAME}", "w", encoding="utf-8") as f:
             json.dump(
                 [a.to_json() for a in self.anomaly_list],
                 f,

@@ -14,9 +14,9 @@ class TCPFlag(Enum):
     def from_tcpdump(flag_str: str) -> list["TCPFlag"]:
         flag_str = flag_str.replace(".", "A")
         flags = []
-        for flg_char in flag_str:
+        for flag_char in flag_str:
             for flag in TCPFlag:
-                if flag.value == flg_char:
+                if flag.value == flag_char:
                     flags.append(flag)
         return flags
 
@@ -67,20 +67,17 @@ class IPProfile(object):
         self.ip = ip
         self.ports_src = set()
         self.ports_dst = set()
-        self.timestamps = []
         self.src_packets = []
         self.dst_packets = []
 
     def add_src_data(self, pack: Packet):
         if pack.src_port:
             self.ports_src.add(pack.src_port)
-        self.timestamps.append(pack.timestamp)
         self.src_packets.append(pack)
 
     def add_dst_data(self, pack: Packet):
         if pack.dst_port:
             self.ports_dst.add(pack.dst_port)
-        self.timestamps.append(pack.timestamp)
         self.dst_packets.append(pack)
 
     def get_ip_count(self) -> int:

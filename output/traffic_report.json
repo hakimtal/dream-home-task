@@ -1,29 +1,29 @@
 [
   {
-    "IP": "1.1.1.1",
-    "TotalPackets": 11,
-    "SrcPackets": 7,
-    "DstPackets": 4,
-    "SourcePortsUsed": [
+    "ip": "1.1.1.1",
+    "total_packets": 11,
+    "src_packets": 7,
+    "dst_packets": 4,
+    "used_src_ports": [
       "40000",
       "50000",
       "70000"
     ],
-    "DestinationPortsTargeted": [
+    "dst_ports_targeted": [
       "40000",
       "50000"
     ]
   },
   {
-    "IP": "2.2.2.1",
-    "TotalPackets": 11,
-    "SrcPackets": 4,
-    "DstPackets": 7,
-    "SourcePortsUsed": [
+    "ip": "2.2.2.1",
+    "total_packets": 11,
+    "src_packets": 4,
+    "dst_packets": 7,
+    "used_src_ports": [
       "53",
       "80"
     ],
-    "DestinationPortsTargeted": [
+    "dst_ports_targeted": [
       "443",
       "53",
       "80"
