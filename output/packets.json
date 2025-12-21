@@ -1,0 +1,116 @@
+[
+  {
+    "timestamp": "12:00:01.123456",
+    "src_ip": "1.1.1.1",
+    "src_port": "40000",
+    "dst_ip": "2.2.2.1",
+    "dst_port": "80",
+    "protocol": "TCP",
+    "flags": [
+      "SYN"
+    ]
+  },
+  {
+    "timestamp": "12:00:01.223456",
+    "src_ip": "2.2.2.1",
+    "src_port": "80",
+    "dst_ip": "1.1.1.1",
+    "dst_port": "40000",
+    "protocol": "TCP",
+    "flags": [
+      "SYN",
+      "ACK"
+    ]
+  },
+  {
+    "timestamp": "12:00:01.323456",
+    "src_ip": "1.1.1.1",
+    "src_port": "40000",
+    "dst_ip": "2.2.2.1",
+    "dst_port": "80",
+    "protocol": "TCP",
+    "flags": [
+      "ACK"
+    ]
+  },
+  {
+    "timestamp": "12:00:01.423456",
+    "src_ip": "1.1.1.1",
+    "src_port": "40000",
+    "dst_ip": "2.2.2.1",
+    "dst_port": "80",
+    "protocol": "TCP",
+    "flags": [
+      "PSH",
+      "ACK"
+    ]
+  },
+  {
+    "timestamp": "12:00:01.523456",
+    "src_ip": "2.2.2.1",
+    "src_port": "80",
+    "dst_ip": "1.1.1.1",
+    "dst_port": "40000",
+    "protocol": "TCP",
+    "flags": [
+      "PSH",
+      "ACK"
+    ]
+  },
+  {
+    "timestamp": "12:00:01.623456",
+    "src_ip": "1.1.1.1",
+    "src_port": "40000",
+    "dst_ip": "2.2.2.1",
+    "dst_port": "80",
+    "protocol": "TCP",
+    "flags": [
+      "ACK"
+    ]
+  },
+  {
+    "timestamp": "12:00:01.723456",
+    "src_ip": "1.1.1.1",
+    "src_port": "",
+    "dst_ip": "2.2.2.1",
+    "dst_port": "",
+    "protocol": "ICMP",
+    "flags": []
+  },
+  {
+    "timestamp": "12:00:01.823456",
+    "src_ip": "2.2.2.1",
+    "src_port": "",
+    "dst_ip": "1.1.1.1",
+    "dst_port": "",
+    "protocol": "ICMP",
+    "flags": []
+  },
+  {
+    "timestamp": "12:00:01.923456",
+    "src_ip": "1.1.1.1",
+    "src_port": "50000",
+    "dst_ip": "2.2.2.1",
+    "dst_port": "53",
+    "protocol": "UDP",
+    "flags": []
+  },
+  {
+    "timestamp": "12:00:02.023456",
+    "src_ip": "2.2.2.1",
+    "src_port": "53",
+    "dst_ip": "1.1.1.1",
+    "dst_port": "50000",
+    "protocol": "UDP",
+    "flags": []
+  },
+  {
+    "timestamp": "12:00:02.223456",
+    "src_ip": "1.1.1.1",
+    "src_port": "70000",
+    "dst_ip": "2.2.2.1",
+    "dst_port": "443",
+    "protocol": "length",
+    "flags": []
+  }
+]

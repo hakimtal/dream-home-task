@@ -1,0 +1,32 @@
+[
+  {
+    "IP": "1.1.1.1",
+    "TotalPackets": 11,
+    "SrcPackets": 7,
+    "DstPackets": 4,
+    "SourcePortsUsed": [
+      "40000",
+      "50000",
+      "70000"
+    ],
+    "DestinationPortsTargeted": [
+      "40000",
+      "50000"
+    ]
+  },
+  {
+    "IP": "2.2.2.1",
+    "TotalPackets": 11,
+    "SrcPackets": 4,
+    "DstPackets": 7,
+    "SourcePortsUsed": [
+      "53",
+      "80"
+    ],
+    "DestinationPortsTargeted": [
+      "443",
+      "53",
+      "80"
+    ]
+  }
+]

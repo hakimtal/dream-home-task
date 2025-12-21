@@ -5,26 +5,25 @@ from datetime import time, datetime
 class TCPFlag(Enum):
     SYN = "S"
     ACK = "A"
-    SYN_ACK = "SA"
     FIN = "F"
     RST = "R"
     PSH = "P"
     URG = "U"
-    NONE = ""
 
     @staticmethod
-    def from_tcpdump(flag_str: str) -> "TCPFlag":
-        if flag_str == ".":
-            return TCPFlag.ACK
-        for flag in TCPFlag:
-            if flag.value == flag_str:
-                return flag
-        return TCPFlag.NONE
+    def from_tcpdump(flag_str: str) -> list["TCPFlag"]:
+        flag_str = flag_str.replace(".", "A")
+        flags = []
+        for flg_char in flag_str:
+            for flag in TCPFlag:
+                if flag.value == flg_char:
+                    flags.append(flag)
+        return flags
 
 
 class Packet(object):
     def __init__(self, timestamp: time, src_ip: str, src_port: int, dst_ip: str, dst_port: int, protocol: str,
-                 flags: TCPFlag):
+                 flags: list[TCPFlag]):
         self.timestamp = timestamp
         self.src_ip = src_ip
         self.src_port = src_port
@@ -33,11 +32,11 @@ class Packet(object):
         self.protocol = protocol
         self.flags = flags
 
-    def is_syn_only(self) -> bool:
-        return self.flags == TCPFlag.SYN
+    def has_same_flags(self, given_flags: list[TCPFlag]) -> bool:
+        return set(self.flags) == set(given_flags)
 
-    def is_ack_only(self) -> bool:
-        return self.flags == TCPFlag.ACK
+    def is_same_flags(self, given_flag: TCPFlag) -> bool:
+        return len(self.flags) == 1 and self.flags[0] == given_flag
 
     def __repr__(self):
         return (
@@ -48,7 +47,7 @@ class Packet(object):
             f"destination IP: {self.dst_ip}\n"
             f"destination port: {self.dst_port}\n"
             f"protocol: {self.protocol}\n"
-            f"flags: {self.flags.name}\n"
+            f"flags: {[flag.name for flag in self.flags]}\n"
         )
 
     def to_json(self) -> dict:
@@ -59,7 +58,7 @@ class Packet(object):
             "dst_ip": self.dst_ip,
             "dst_port": self.dst_port,
             "protocol": self.protocol,
-            "flags": self.flags.name,
+            "flags": [flag.name for flag in self.flags],
         }
 
 

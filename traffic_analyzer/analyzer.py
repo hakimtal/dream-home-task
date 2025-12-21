@@ -92,7 +92,7 @@ class PacketAnalyzer(object):
             if pack.src_ip not in src_ips_to_packets:
                 src_ips_to_packets[pack.src_ip] = []
 
-            if pack.flags == scan_flag:
+            if pack.is_same_flags(scan_flag):
                 src_ips_to_packets[pack.src_ip].append(pack)
 
         sus_src_to_ports = {}
@@ -185,7 +185,7 @@ class PacketAnalyzer(object):
             raw_flags = next(tokens).strip("[],")
             flags = TCPFlag.from_tcpdump(raw_flags)
         else:
-            flags = TCPFlag.NONE
+            flags = ""
             protocol = protocol.strip(",")
 
         return Packet(timestamp, src_ip, src_port, dst_ip, dst_port, protocol, flags)

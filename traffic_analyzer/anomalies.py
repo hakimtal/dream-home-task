@@ -42,7 +42,7 @@ class PortscanAnomaly(TrafficAnomaly):
         self.scan_flag = scan_flag
 
         self.targeted_ip = targeted_ip
-        self.src_to_ports = src_to_ports  
+        self.src_to_ports = src_to_ports
         self.sus_ips = sus_ips
 
     def __repr__(self):
