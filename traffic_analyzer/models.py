@@ -98,11 +98,11 @@ class IPProfile(object):
 
     def to_json(self) -> dict:
         return {
-            "IP": self.ip,
-            "TotalPackets": self.get_ip_count(),
-            "SrcPackets": len(self.src_packets),
-            "DstPackets": len(self.dst_packets),
-            "SourcePortsUsed": sorted(p for p in self.ports_src if p is not None and p != ""),
-            "DestinationPortsTargeted": sorted(p for p in self.ports_dst if p is not None and p != ""),
+            "ip": self.ip,
+            "total_packets": self.get_ip_count(),
+            "src_packets": len(self.src_packets),
+            "dst_packets": len(self.dst_packets),
+            "used_src_ports": sorted(p for p in self.ports_src if p is not None and p != ""),
+            "dst_ports_targeted": sorted(p for p in self.ports_dst if p is not None and p != ""),
         }
 

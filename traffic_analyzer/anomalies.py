@@ -12,8 +12,8 @@ class TrafficAnomaly(object):
 
     def to_json(self) -> dict:
         return {
-            "Type": self.anomaly_type,
-            "Message": self.message,
+            "type": self.anomaly_type,
+            "message": self.message,
         }
 
 
@@ -28,9 +28,9 @@ class FormatAnomaly(TrafficAnomaly):
 
     def to_json(self) -> dict:
         return {
-            "Type": self.anomaly_type,
-            "Line": self.line_num,
-            "Message": self.message,
+            "type": self.anomaly_type,
+            "line": self.line_num,
+            "message": self.message,
         }
 
 
@@ -60,13 +60,13 @@ class PortscanAnomaly(TrafficAnomaly):
 
     def to_json(self) -> dict:
         return {
-            "Type": self.anomaly_type,
-            "TargetIP": self.targeted_ip,
-            "SourceCount": len(self.sus_ips),
-            "SourceIPs": self.sus_ips,
-            "PortsBySourceIP": self.src_to_ports,
-            "Flag": self.scan_flag.name,
-            "Message": self.message,
+            "type": self.anomaly_type,
+            "targeted_ip": self.targeted_ip,
+            "src_count": len(self.sus_ips),
+            "src_ips": self.sus_ips,
+            "ports_by_src": self.src_to_ports,
+            "flag": self.scan_flag.name,
+            "message": self.message,
         }
 
 
@@ -89,9 +89,9 @@ class PingSweepAnomaly(TrafficAnomaly):
 
     def to_json(self) -> dict:
         return {
-            "Type": self.anomaly_type,
-            "SourceIP": self.source_ip,
-            "TargetIPs": self.targeted_ips,
-            "TargetCount": len(self.targeted_ips),
-            "Message": self.message,
+            "type": self.anomaly_type,
+            "src_ip": self.source_ip,
+            "target_ips": self.targeted_ips,
+            "target_count": len(self.targeted_ips),
+            "message": self.message,
         }
