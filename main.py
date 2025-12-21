@@ -3,19 +3,36 @@ from collections.abc import Callable
 import json
 import argparse
 import os
-
-
-PORT_NUM_THRESHOLD = 10
+from enum import Enum
 
 
 # 1. test with new data for pingsweep and portscan
 # 2. make class for anomaly and inherit for missing line / more (?)
-# TODO: 3. enum for flags
+# 3. enum for flags
 # TODO: 4. test for syn DOS
 # 5. what to do with missing data - report or collect data?
-# TODO: 5.5. Add port data to the portscan anomaly
+# 5.5. Add port data to the portscan anomaly
 # 6. make report
 # TODO: 7. missing data per protocol + make class per protocol (future work)
+
+class TCPFlag(Enum):
+    SYN = "S"
+    ACK = "A"
+    SYN_ACK = "SA"
+    FIN = "F"
+    RST = "R"
+    PSH = "P"
+    URG = "U"
+    NONE = ""
+
+    @staticmethod
+    def from_tcpdump(flag_str: str) -> "TCPFlag":
+        if flag_str == ".":
+            return TCPFlag.ACK
+        for flag in TCPFlag:
+            if flag.value == flag_str:
+                return flag
+        return TCPFlag.NONE
 
 
 class TrafficAnomaly(object):
@@ -52,27 +69,37 @@ class FormatAnomaly(TrafficAnomaly):
 
 
 class PortscanAnomaly(TrafficAnomaly):
-    def __init__(self, targeted_ip: str, sus_ips: list[str]):
+    def __init__(self, targeted_ip: str, src_to_ports: dict[str, list[str]], scan_flag: TCPFlag):
+        sus_ips = sorted(src_to_ports.keys())
         message = f"{len(sus_ips)} source IP(s) scanned multiple ports on {targeted_ip}"
         super().__init__("portscan", message)
+        self.scan_flag = scan_flag
+
         self.targeted_ip = targeted_ip
+        self.src_to_ports = src_to_ports  # src_ip -> sorted unique ports (as strings)
         self.sus_ips = sus_ips
 
     def __repr__(self):
-        sources = ", ".join(self.sus_ips) if self.sus_ips else "(none)"
-        return (
-            f"[PORTSCAN DETECTED]\n"
-            f"  Target IP : {self.targeted_ip}\n"
-            f"  Sources   : {sources}\n"
-            f"  Count     : {len(self.sus_ips)}"
-        )
+        lines = [
+            f"[{self.scan_flag.name} PORTSCAN DETECTED]",
+            f"  Target IP : {self.targeted_ip}",
+            f"  Sources   : {', '.join(self.sus_ips) if self.sus_ips else '(none)'}",
+            f"  Count     : {len(self.sus_ips)}",
+            "  Ports per source:",
+        ]
+        for src_ip in self.sus_ips:
+            ports = ", ".join(self.src_to_ports.get(src_ip, []))
+            lines.append(f"    {src_ip}: {ports}")
+        return "\n".join(lines)
 
     def to_json(self) -> dict:
         return {
             "Type": self.anomaly_type,
             "TargetIP": self.targeted_ip,
-            "SourceIPs": self.sus_ips,
             "SourceCount": len(self.sus_ips),
+            "SourceIPs": self.sus_ips,
+            "PortsBySourceIP": self.src_to_ports,
+            "Flag": self.scan_flag.name,
             "Message": self.message,
         }
 
@@ -104,9 +131,10 @@ class PingSweepAnomaly(TrafficAnomaly):
         }
 
 
+
 class Packet(object):
     def __init__(self, timestamp: time, src_ip: str, src_port: int, dst_ip: str, dst_port: int, protocol: str,
-                 flags: str):
+                 flags: TCPFlag):
         self.timestamp = timestamp
         self.src_ip = src_ip
         self.src_port = src_port
@@ -116,10 +144,10 @@ class Packet(object):
         self.flags = flags
 
     def is_syn_only(self) -> bool:
-        return self.flags == "S"
+        return self.flags == TCPFlag.SYN
 
     def is_ack_only(self) -> bool:
-        return self.flags == "." or self.flags == "A"
+        return self.flags == TCPFlag.ACK
 
     def __repr__(self):
         return (
@@ -130,7 +158,7 @@ class Packet(object):
             f"destination IP: {self.dst_ip}\n"
             f"destination port: {self.dst_port}\n"
             f"protocol: {self.protocol}\n"
-            f"flags: {self.flags}\n"
+            f"flags: {self.flags.name}\n"
         )
 
     def to_json(self) -> dict:
@@ -141,7 +169,7 @@ class Packet(object):
             "dst_ip": self.dst_ip,
             "dst_port": self.dst_port,
             "protocol": self.protocol,
-            "flags": self.flags,
+            "flags": self.flags.name,
         }
 
 
@@ -155,12 +183,14 @@ class IPProfile(object):
         self.dst_packets = []
 
     def add_src_data(self, pack: Packet):
-        self.ports_src.add(pack.src_port)
+        if pack.src_port:
+            self.ports_src.add(pack.src_port)
         self.timestamps.append(pack.timestamp)
         self.src_packets.append(pack)
 
     def add_dst_data(self, pack: Packet):
-        self.ports_dst.add(pack.dst_port)
+        if pack.dst_port:
+            self.ports_dst.add(pack.dst_port)
         self.timestamps.append(pack.timestamp)
         self.dst_packets.append(pack)
 
@@ -190,7 +220,7 @@ class IPProfile(object):
 
 class PacketAnalyzer(object):
     def __init__(self, input_file: str, output_folder: str = None, ports_per_minute: int = 5,
-                 pings_per_minute: int = 5):
+                 pings_per_minute: int = 5, scan_flags: list[TCPFlag] = [TCPFlag.SYN]):
         self.anomaly_list: list[TrafficAnomaly] = []
         self.ip_data = {}
         self.packets = []
@@ -198,6 +228,7 @@ class PacketAnalyzer(object):
         self.output_folder = output_folder
         self.ports_per_minute = ports_per_minute
         self.pings_per_minute = pings_per_minute
+        self.portscan_flags = scan_flags
 
     def run(self):
         self.parse()
@@ -251,10 +282,11 @@ class PacketAnalyzer(object):
         return False
 
     def detect_portscan(self):
-        for ip in self.ip_data:
-            suspicious_ips = self.detect_portscan_on_ip(ip)
-            if suspicious_ips:
-                self.anomaly_list.append(PortscanAnomaly(ip, suspicious_ips))
+        for flag in self.portscan_flags:
+            for ip in self.ip_data:
+                sus_src_to_ports = self.detect_portscan_on_ip(ip, flag)
+                if sus_src_to_ports:
+                    self.anomaly_list.append(PortscanAnomaly(ip, sus_src_to_ports, flag))
 
     def detect_pingsweep(self):
         for ip in self.ip_data:
@@ -262,21 +294,24 @@ class PacketAnalyzer(object):
             if targeted_ips:
                 self.anomaly_list.append(PingSweepAnomaly(ip, targeted_ips))
 
-    def detect_portscan_on_ip(self, targeted_ip: str) -> list:
+    def detect_portscan_on_ip(self, targeted_ip: str, scan_flag) -> dict[str, list[str]]:
         ip_profile = self.ip_data[targeted_ip]
         src_ips_to_packets = {}
         for pack in ip_profile.dst_packets:
             if pack.src_ip not in src_ips_to_packets:
                 src_ips_to_packets[pack.src_ip] = []
 
-            if pack.is_syn_only():
+            if pack.flags == scan_flag:
                 src_ips_to_packets[pack.src_ip].append(pack)
 
-        sus_ips = []
-        for ip in src_ips_to_packets:
-            if self.exceeds_threshold(src_ips_to_packets[ip], self.ports_per_minute, 60, lambda p: p.dst_port):
-                sus_ips.append(ip)
-        return sus_ips
+        sus_src_to_ports = {}
+
+        for src_ip, packs in src_ips_to_packets.items():
+            if self.exceeds_threshold(packs, self.ports_per_minute, 60, lambda p: p.dst_port):
+                ports = sorted({p.dst_port for p in packs if p.dst_port is not None and p.dst_port != ""})
+                sus_src_to_ports[src_ip] = ports
+
+        return sus_src_to_ports if sus_src_to_ports else None
 
     def detect_pingsweep_from_ip(self, ip: str) -> set:
         ip_profile = self.ip_data[ip]
@@ -356,9 +391,10 @@ class PacketAnalyzer(object):
 
         if protocol == "Flags":
             protocol = "TCP"
-            flags = next(tokens).strip("[],")
+            raw_flags = next(tokens).strip("[],")
+            flags = TCPFlag.from_tcpdump(raw_flags)
         else:
-            flags = ""
+            flags = TCPFlag.NONE
             protocol = protocol.strip(",")
 
         return Packet(timestamp, src_ip, src_port, dst_ip, dst_port, protocol, flags)
@@ -405,6 +441,16 @@ def time_to_sec(t: time) -> float:
     return t.hour * 3600 + t.minute * 60 + t.second + t.microsecond / 1_000_000
 
 
+def parse_tcpflag(value: str) -> TCPFlag:
+    try:
+        return TCPFlag[value.upper()]
+    except KeyError:
+        valid = ", ".join(f.name for f in TCPFlag)
+        raise argparse.ArgumentTypeError(
+            f"Invalid TCP flag '{value}'. Valid values: {valid}"
+        )
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         description="Analyze tcpdump-like traffic logs and detect anomalies (pingsweep, portscan)."
@@ -431,6 +477,17 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=5,
         help="Threshold for unique destination IPs per 60 seconds to flag pingsweep (default: 5)."
     )
+    p.add_argument(
+        "--portscan-flags",
+        type=parse_tcpflag,
+        nargs="+",
+        default=[TCPFlag.SYN],
+        help=(
+            "TCP flags to treat as portscan attempts. "
+            "Examples: SYN | SYN FIN | SYN ACK. "
+            "Default: SYN"
+        ),
+    )
     return p
 
 
@@ -446,5 +503,6 @@ if __name__ == '__main__':
         output_folder=args.output_folder,
         ports_per_minute=args.ports_per_minute,
         pings_per_minute=args.pings_per_minute,
+        scan_flags=args.portscan_flags
     )
     analyzer.run()
