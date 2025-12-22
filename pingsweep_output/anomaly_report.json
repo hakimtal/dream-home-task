@@ -1,5 +1,10 @@
 [
   {
+    "type": "format",
+    "line": 56,
+    "message": "invalid or missing value for 'length'"
+  },
+  {
     "type": "pingsweep",
     "src_ip": "172.19.206.152",
     "target_ips": [
