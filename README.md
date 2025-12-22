@@ -34,6 +34,9 @@ python main.py input.txt \
 * **`--pings-per-minute`**
   Number of unique destination IPs contacted within 60 seconds to flag a **ping sweep**.
 
+  ### Example Outputs
+  Json outputs for the cases of the given input, portscan xas and pingsweep case are in the folders: output, portscan_output and pingsweep output respectively.
+
 * **`--portscan-flags`**
   TCP flags to consider as scan attempts (e.g. `SYN`).
   Defaults to `SYN`.
