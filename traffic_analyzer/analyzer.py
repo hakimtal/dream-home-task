@@ -4,9 +4,9 @@ from .models import TCPFlag, Packet, IPProfile
 from .anomalies import TrafficAnomaly, FormatAnomaly, PortscanAnomaly, PingSweepAnomaly
 from collections.abc import Callable
 
-# Planned for the analyzer:
-# * Detect syn DOS on target IP
-# * Detect missing values per protocol when parsing (i.e. seq num for TCP)
+# Summary of what I would add:
+# * Detect SYN flood on target IP (at line 132)
+# * Detect missing values per protocol when parsing ,i.e. seq num for TCP (at line 212)
 
 DEFAULT_WINDOW_SECONDS = 60
 TRAFFIC_REPORT_FILE_NAME = "traffic_report.json"
@@ -129,6 +129,7 @@ class PacketAnalyzer(object):
     def detect_anomalies(self):
         self.detect_pingsweep()
         self.detect_portscan()
+        # here would add a check for a SYN flood
         print("======= ANOMALY DETECTION =======")
         self.print_anomalies()
         self.export_anomalies()
@@ -160,6 +161,7 @@ class PacketAnalyzer(object):
         return None
 
     def parse_packet(self, packet_line: str, line_num: int) -> Packet:
+        # parsed as tokens to identify exact spot of format mismatch
         tokens = iter(packet_line.split())
         timestamp_token = next(tokens)
         try:
@@ -206,6 +208,32 @@ class PacketAnalyzer(object):
         else:
             flags = ""
             protocol = protocol.strip(",")
+
+        # would add here checks for the rest of the packet info to identify missing fields per protocol
+
+        remaining = list(tokens)
+
+        has_length_kw = "length" in remaining
+        has_paren_len = (
+                remaining
+                and remaining[-1].startswith("(")
+                and remaining[-1].endswith(")")
+                and remaining[-1][1:-1].isdigit()
+        )
+
+        if not (has_length_kw or has_paren_len):
+            self.anomaly_list.append(
+                FormatAnomaly("missing length field", line_num)
+            )
+            return None
+
+        if has_length_kw:
+            idx = remaining.index("length")
+            if idx + 1 >= len(remaining) or not remaining[idx + 1].strip("(),").isdigit():
+                self.anomaly_list.append(
+                    FormatAnomaly("invalid or missing value for 'length'", line_num)
+                )
+                return None
 
         return Packet(timestamp, src_ip, src_port, dst_ip, dst_port, protocol, flags)
 
