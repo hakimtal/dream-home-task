@@ -4,6 +4,10 @@ from .models import TCPFlag, Packet, IPProfile
 from .anomalies import TrafficAnomaly, FormatAnomaly, PortscanAnomaly, PingSweepAnomaly
 from collections.abc import Callable
 
+# Planned for the analyzer:
+# * Detect syn DOS on target IP
+# * Detect missing values per protocol when parsing (i.e. seq num for TCP)
+
 DEFAULT_WINDOW_SECONDS = 60
 TRAFFIC_REPORT_FILE_NAME = "traffic_report.json"
 ANOMALY_DETECTION_FILE_NAME = "anomaly_report.json"
